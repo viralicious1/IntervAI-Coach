@@ -28,11 +28,7 @@ interface InterviewQuestion {
 type PageState = 'loading' | 'locked' | 'setup' | 'active' | 'submitting';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
-const INTERVIEW_TIME_LIMIT = 900; // 15 min fallback
-// Combined tab-switch + window-blur + fullscreen-exit events tolerated before the
-// attempt is auto-submitted. Must match FOCUS_VIOLATION_HARD_FAIL_LIMIT on the
-// backend (interviews/services/interview_ai/engine.py). The candidate gets
-// (LIMIT - 1) warnings before the interview ends.
+const INTERVIEW_TIME_LIMIT = 1500;
 const FOCUS_VIOLATION_LIMIT = 1;
 const NON_ENGLISH_PATTERN = /[^\x00-\x7F]/;
 
@@ -707,12 +703,15 @@ export default function Interview() {
     questions.forEach(q => { answersPayload[String(q.id)] = transcripts[q.id] || ''; });
 
     const monitoring = monitoringRef.current;
+    // Drain any samples captured since the last periodic flush so the backend
+    // has the complete set when it computes the final attentiveness grade.
+    const remainingSamples = pendingMonitoringSamplesRef.current.splice(0);
     const formData = new FormData();
     formData.append('session_id', String(sessionId));
     formData.append('answers', JSON.stringify(answersPayload));
     formData.append('answer_timings', JSON.stringify(answerTimingsRef.current));
     formData.append('monitoring', JSON.stringify({
-      samples: [],
+      samples: remainingSamples,
       events: {
         tab_switches: monitoring.tab_switches,
         window_blur_events: monitoring.window_blur_events,
@@ -1243,7 +1242,7 @@ export default function Interview() {
 
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                     <p className="text-sm text-blue-800">
-                      <strong>Total Questions:</strong> 6 (Technical + Personality)<br />
+                      <strong>Total Questions:</strong> 8 (Technical + Personality)<br />
                       <strong>Time Limit:</strong> {Math.round(timeLeft / 60)} minutes<br />
                       <strong>Passing Score:</strong> 70%
                     </p>
